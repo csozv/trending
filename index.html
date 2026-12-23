@@ -905,7 +905,7 @@ function fbackD(g){const S={},F={miss:()=>{const k=Object.keys(S);return k.lengt
  form('Feedback pptx '+vn(sd),F,()=>{if(stepOf()!==2)return say('Nội dung có thay đổi, cần xuất lại pptx.');const rv={};for(const b in S){slog('fbk',BR[b],clean(S[b]));patchB(+b,{st:'back',back:clean(S[b]),fb:mid()});rv[b]=0}patchD({rv});for(const b in S)bot('fb',{b:+b});say('Đã gửi feedback.')},'Gửi feedback',600)}
 /* ----- Thị trường: chỉ xem, bấm tin để lấy Video ID ----- */
 const MKB=['News','Sports','ENT','Lifestyle'],MK={d:today(),v:'all',b:'News',f:0,q:'',data:null,err:'',busy:false,k:''};
-async function mkLoad(){const d=MK.d;MK.busy=true;MK.err='';mkV();try{const r=await API.market(d);if(d===MK.d){MK.data=r;MK.at=Date.now()}}catch(e){if(d===MK.d)MK.err=e.message}if(d===MK.d){MK.busy=false;MK.k=d;mkV()}}
+async function mkLoad(){const d=MK.d;MK.busy=true;MK.err='';mkV();try{const r=await API.market(d);if(d===MK.d){const z=el('textarea');for(const x of r.items||[])for(const k of['t','kw','src'])if(/&#?\w+;/.test(x[k])){z.innerHTML=x[k];x[k]=z.value}MK.data=r;MK.at=Date.now()}}catch(e){if(d===MK.d)MK.err=e.message}if(d===MK.d){MK.busy=false;MK.k=d;mkV()}}
 const fmN=n=>/^\d+$/.test(n)?(+n).toLocaleString('vi-VN'):n,mkM=(x,nv)=>el('small',{textContent:[x.src,x.kw&&x.kw!==x.t&&'Từ khóa: '+x.kw,x.n&&x.n!=='0'&&fmN(x.n)+' lượt tìm',nv!==1&&x.v.length&&x.v.length+' video'].filter(Boolean).join(' · ')});
 const RN={sang:'Buổi sáng',chieu:'Buổi chiều'},mkR=x=>x.r||MK.data?.run||'';
 const mkI=x=>{const b=B('',()=>mkP(x));b.append(...(x.hi?[tagE('High','out')]:[]),x.t,mkM(x));b.setAttribute('aria-haspopup','dialog');return el('li',{},b)};
