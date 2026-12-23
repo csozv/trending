@@ -3,7 +3,9 @@
 const $ = i => document.getElementById(i), C = window.CSO_CONFIG || {}, MAIL = d => d + '@cso.local';
 const deep = (a, b) => { for (const k in b) if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k])) deep(a[k] = a[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) ? a[k] : {}, b[k]); else a[k] = b[k]; return a };
 const err = t => { $('le1').textContent = t; $('le1').hidden = !t };
-const show = k => { for (const x of ['lf', 'pf']) $(x).hidden = x !== k; $('lgn').hidden = false; $(k === 'lf' ? 'ld' : 'pn1').focus() };
+const wait = (b, t) => { const o = [...b.childNodes], s = document.createElement('span'); s.className = 'sp'; b.disabled = true; b.classList.add('bs'); b.replaceChildren(s, t); return () => { b.disabled = false; b.classList.remove('bs'); b.replaceChildren(...o) } };
+const load = () => { $('lf').hidden = $('pf').hidden = true; if ($('ldg')) $('ldg').hidden = false; $('lgn').hidden = false };
+const show = k => { if ($('ldg')) $('ldg').hidden = true; for (const x of ['lf', 'pf']) $(x).hidden = x !== k; $('lgn').hidden = false; $(k === 'lf' ? 'ld' : 'pn1').focus() };
 for (const b of document.querySelectorAll('#lgn .eye')) b.onclick = () => { const i = b.previousElementSibling, on = i.type === 'password'; i.type = on ? 'text' : 'password'; b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Ẩn mật khẩu' : 'Hiện mật khẩu') };
 $('fg').onclick = () => err('Nhắn Leader chính để được cấp lại mật khẩu.');
 
@@ -21,20 +23,20 @@ const mine = async id => { const { data, error } = await sb.from('members').sele
 let done, me; window.CLOUD = new Promise(r => done = r);
 async function gate() {
   const { data: { session } } = await sb.auth.getSession(); if (!session) return show('lf');
-  let m; try { m = await mine(session.user.id) } catch (e) { console.error(e); show('lf'); return err('Chưa kết nối được. Tải lại trang để thử lại.') }
+  load(); let m; try { m = await mine(session.user.id) } catch (e) { console.error(e); show('lf'); return err('Chưa kết nối được. Tải lại trang để thử lại.') }
   if (!m?.active) { await sb.auth.signOut({ scope: 'local' }); show('lf'); return err('Không có quyền truy cập.') }
   me = m; if (m.must_change) return show('pf');
   err(''); done(open()) }
 $('lf').onsubmit = async e => {
   e.preventDefault(); err(''); const b = $('lf').querySelector('.pri'), d = $('ld').value.trim().toLowerCase().replace(/@.*$/, '');
-  b.disabled = true; const { error } = await sb.auth.signInWithPassword({ email: MAIL(d), password: $('lp1').value }); b.disabled = false;
+  const end = wait(b, 'Đang vào…'), { error } = await sb.auth.signInWithPassword({ email: MAIL(d), password: $('lp1').value }); end();
   if (error) return err(error.code === 'invalid_credentials' || error.code === 'validation_failed' ? 'Domain hoặc mật khẩu chưa đúng.' : error.code === 'user_banned' ? 'Tài khoản đang bị khóa. Nhắn Leader chính.' : error.status === 429 ? 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.' : 'Chưa kết nối được, thử lại.');
   $('lp1').value = ''; gate() };
 async function setPass(next, cur) { await act({ act: 'pass', next, cur }); const { error } = await sb.auth.signInWithPassword({ email: MAIL(me.dom), password: next }); if (error) location.reload() }
 $('pf').onsubmit = async e => {
   e.preventDefault(); err(''); const a = $('pn1').value, b = $('pf').querySelector('.pri');
   if (a.length < 12) return err('Mật khẩu cần ít nhất 12 ký tự.'); if (a !== $('pn2').value) return err('Hai lần nhập chưa giống nhau.');
-  b.disabled = true; try { await setPass(a); gate() } catch (x) { err(x.message) } b.disabled = false };
+  const end = wait(b, 'Đang lưu…'); try { await setPass(a); gate() } catch (x) { err(x.message) } end() };
 let leaving = false; const bye = () => { if (!leaving) { leaving = true; location.reload() } };
 sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && me && !leaving) setTimeout(bye) });
 
