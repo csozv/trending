@@ -90,6 +90,7 @@ function open() {
 
   return { db: { doc, collection: c => col(c) }, me: { id: me.id, name: me.dom, dom: me.dom, role: me.role },
     room: { presence: async o => { P = { ...P, ...o }; tell() }, onPeers: f => { pcb = f } }, setPass, bot: q => act(q, 'bot'), market: day => act({ day }, 'market'),
+    wipe: async d => { const { error } = await sb.rpc('wipe_day', { d }); if (error) throw net(error); all() },
     act: async b => { const r = await act(b); await people(); return r },
     async out() { leaving = true; await Promise.race([sb.auth.signOut({ scope: 'local' }).catch(() => {}), new Promise(r => setTimeout(r, 3000))]); location.reload() } } }
 gate();
