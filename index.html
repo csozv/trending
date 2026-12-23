@@ -665,7 +665,7 @@ function drawList(){
  $('list').replaceChildren(...F.map(f=>{const s=ST(f);return el('tr',{},td(el('b',{textContent:vn(f.date)}),...(isT(f.date)&&/soan/.test(f.id)?[' ',tsE()]:[])),td(f.name),td(el('span',{className:'tag '+s[2],textContent:s[1]}),el('small',{},...(f.xBy?[who(f.xBy),f.outAt?' điền':' đang điền']:['Chưa ai nhận']))),td(...cell(f.inBy,f.inAt||f.at)),td(...cell(f.edBy,f.edAt)),td(...cell(f.outBy,f.outAt,f.outN)),td(`${f.n-f.np}/${f.n}`),td(`${f.nv||0} tin`),
   td(f.xBy===mid()||canX(f)?B(f.xBy===mid()?'Điền tiếp':'Nhận và điền',()=>enterX(f),canX(f)?'pri':'',{ariaLabel:'Bảng Excel '+vn(f.date)}):ico('eye','Xem bảng Excel '+vn(f.date),()=>open(f.id)),el('button',{type:'button',className:(okd(f)?'pri ':'')+'dl',textContent:'Tải xlsx',ariaLabel:'Tải xlsx file '+vn(f.date),onclick(){saveX(f.id,this)}})))}));names()}
 $('fq').oninput=()=>files&&drawList();
-document.querySelectorAll('#nav [data-k]').forEach(b=>b.onclick=()=>{if(b.dataset.k==='market'){OPN.mk=page!=='market'||!OPN.mk;if(page==='market')return mkS()}go(b.dataset.k)});
+document.querySelectorAll('#nav [data-k]').forEach(b=>b.onclick=()=>{if(b.dataset.k==='market'&&!matchMedia('(max-width:560px)').matches){OPN.mk=!OPN.mk;return mkS()}go(b.dataset.k)});
 document.querySelectorAll('#nav [data-g]').forEach(b=>b.onclick=()=>{OPN[b.dataset.g]=!OPN[b.dataset.g];mkS()});
 const before=()=>{const i=files?.findIndex(f=>f.id===cur)??-1;return i<0?null:files[i+1]};
 $('prev').onclick=async()=>{const f=before(),me=cur;if(!f)return;
