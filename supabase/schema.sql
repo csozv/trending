@@ -46,7 +46,7 @@ end $$;
 -- 3. Quyền ghi. o: dữ liệu đang có, n: dữ liệu mới (null là xóa)
 create or replace function public.check_write(p text, o jsonb, n jsonb) returns void language plpgsql stable security definer set search_path='' as $$
 declare me text:=(select auth.uid())::text; r text:=public.my_role(); a text:=split_part(p,'/',1); i text:=split_part(p,'/',2);
-  t jsonb; g text; x text; y text;
+  t jsonb; g text; x text; y text; ts boolean;
 begin
   if r is null then raise exception 'no access' using errcode='42501'; end if;
   if a in ('seen','logs') then
@@ -56,11 +56,14 @@ begin
     if r<>'chinh' then raise exception 'chinh only' using errcode='42501'; end if;
   elsif a='config' and p<>'config/rules' then raise exception 'bad path' using errcode='42501';
   elsif a='days' then
+    -- ngày test: chỉ leader bật tắt, đã confirm rồi thì không đổi được nữa
+    ts:=r='chinh' and coalesce(o->>'test','')='true' and coalesce(n->>'test','')='true';
+    if coalesce(n->>'test','false')<>coalesce(o->>'test','false') and (r='member' or coalesce(o->'cf','{}'::jsonb)<>'{}'::jsonb) then raise exception 'test flag' using errcode='42501'; end if;
     -- mỗi leader chỉ confirm được phần của mình
     select data into t from public.docs where path='config/team';
     foreach g in array array['core','ever'] loop
       if (n->'cf'->g) is distinct from (o->'cf'->g)
-        and (coalesce(t->>(case g when 'core' then 'lc' else 'le' end),'')<>me or n->'cf'->g->>'by' is distinct from me)
+        and ((not ts and coalesce(t->>(case g when 'core' then 'lc' else 'le' end),'')<>me) or n->'cf'->g->>'by' is distinct from me)
       then raise exception 'not your confirm' using errcode='42501'; end if;
     end loop;
   elsif a='files' then
@@ -95,6 +98,27 @@ begin
   else insert into public.docs(path,coll,v,data) values(p,c,ver,n) on conflict(path) do update set v=excluded.v,data=excluded.data; end if;
   return ver;
 end $$;
+
+-- xóa một ngày (chỉ leader), giữ bản dự phòng 30 ngày
+create table if not exists public.trash(at timestamptz not null default now(), by_id uuid, path text not null, data jsonb not null);
+alter table public.trash enable row level security;
+revoke all on public.trash from anon,authenticated;
+create or replace function public.wipe_day(d text) returns int language plpgsql security definer set search_path='' as $$
+declare k record; c int:=0;
+begin
+  if coalesce(public.my_role(),'') not in ('chinh','leader') then raise exception 'leader only' using errcode='42501'; end if;
+  if d is null or d !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'bad day' using errcode='22023'; end if;
+  delete from public.trash where at<now()-interval '30 days';
+  for k in select path,coll,data from public.docs where path in ('days/'||d,'files/'||d||'-soan','sheets/'||d||'-soan') or path ~ ('^drafts/'||d||'_[0-9]+$') order by path loop
+    perform pg_advisory_xact_lock(hashtextextended(k.path,7));
+    insert into public.trash(by_id,path,data) values((select auth.uid()),k.path,k.data);
+    insert into public.pings as z(path,coll,v,op) values(k.path,k.coll,1,'del') on conflict(path) do update set v=z.v+1,op='del',p=null;
+    delete from public.docs where path=k.path; c:=c+1;
+  end loop;
+  return c;
+end $$;
+revoke all on function public.wipe_day(text) from public,anon,authenticated;
+grant execute on function public.wipe_day(text) to authenticated;
 
 create or replace function public.members_ping() returns trigger language plpgsql security definer set search_path='' as $$
 begin
