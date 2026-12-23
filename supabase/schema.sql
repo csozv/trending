@@ -120,6 +120,29 @@ end $$;
 revoke all on function public.wipe_day(text) from public,anon,authenticated;
 grant execute on function public.wipe_day(text) to authenticated;
 
+-- tự dọn: chỉ giữ nội dung, pptx, Excel của 3 tháng gần nhất. Chạy mỗi ngày lúc 03:00
+create or replace function public.purge_old() returns int language plpgsql security definer set search_path='' as $$
+declare k record; c int:=0; cut text:=to_char((now() at time zone 'Asia/Ho_Chi_Minh')::date-interval '3 months','YYYY-MM-DD');
+begin
+  delete from public.trash where at<now()-interval '30 days';
+  for k in select path,coll,data from public.docs o where
+      (coll='days' and split_part(path,'/',2)<cut) or (coll='drafts' and split_part(split_part(path,'/',2),'_',1)<cut)
+      or (coll='files' and coalesce(data->>'date','') ~ '^\d{4}-' and data->>'date'<cut)
+      or (coll='sheets' and exists(select 1 from public.docs f where f.path='files/'||split_part(o.path,'/',2) and coalesce(f.data->>'date','') ~ '^\d{4}-' and f.data->>'date'<cut))
+      order by path loop
+    perform pg_advisory_xact_lock(hashtextextended(k.path,7));
+    insert into public.trash(path,data) values(k.path,k.data);
+    insert into public.pings as z(path,coll,v,op) values(k.path,k.coll,1,'del') on conflict(path) do update set v=z.v+1,op='del',p=null;
+    delete from public.docs where path=k.path; c:=c+1;
+  end loop;
+  return c;
+end $$;
+revoke all on function public.purge_old() from public,anon,authenticated;
+do $$ begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('cso-don-file','0 20 * * *','select public.purge_old()');
+exception when others then raise notice 'Chưa bật được lịch tự dọn: %',sqlerrm; end $$;
+
 create or replace function public.members_ping() returns trigger language plpgsql security definer set search_path='' as $$
 begin
   insert into public.pings as z(path,coll,v,op) values('people/all','people',1,'x') on conflict(path) do update set v=z.v+1;
