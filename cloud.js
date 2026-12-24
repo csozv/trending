@@ -20,9 +20,13 @@ async function act(body, fn = 'members') {
 
 /* ----- đăng nhập ----- */
 const mine = async id => { const { data, error } = await sb.from('members').select('*').eq('id', id).maybeSingle(); if (error) throw net(error); return data };
+/* mỗi ngày (giờ Việt Nam) đăng nhập lại một lần */
+const vnd = t => new Date(t + 252e5).toISOString().slice(0, 10), NEW = 'Qua ngày mới rồi, đăng nhập lại nhé.';
+const inAt = s => { try { const p = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))), t = (p.amr || []).filter(a => a?.timestamp && a.method !== 'token_refresh').map(a => a.timestamp * 1000); if (t.length) return Math.max(...t) } catch { } return Date.parse(s.user?.last_sign_in_at) || Date.now() };
 let done, me; window.CLOUD = new Promise(r => done = r);
-async function gate() {
+async function gate(fresh) {
   const { data: { session } } = await sb.auth.getSession(); if (!session) return show('lf');
+  if (!fresh && vnd(inAt(session)) < vnd(Date.now())) { load(); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); show('lf'); return err(NEW) }
   load(); let m; try { m = await mine(session.user.id) } catch (e) { console.error(e); show('lf'); return err('Chưa kết nối được. Tải lại trang để thử lại.') }
   if (!m?.active) { await sb.auth.signOut({ scope: 'local' }); show('lf'); return err('Không có quyền truy cập.') }
   me = m; if (m.must_change) return show('pf');
@@ -31,12 +35,12 @@ $('lf').onsubmit = async e => {
   e.preventDefault(); err(''); const b = $('lf').querySelector('.pri'), d = $('ld').value.trim().toLowerCase().replace(/@.*$/, '');
   const end = wait(b, 'Đang vào…'), { error } = await sb.auth.signInWithPassword({ email: MAIL(d), password: $('lp1').value }); end();
   if (error) return err(error.code === 'invalid_credentials' || error.code === 'validation_failed' ? 'Domain hoặc mật khẩu chưa đúng.' : error.code === 'user_banned' ? 'Tài khoản đang bị khóa. Nhắn Leader chính.' : error.status === 429 ? 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.' : 'Chưa kết nối được, thử lại.');
-  $('lp1').value = ''; gate() };
+  $('lp1').value = ''; gate(true) };
 async function setPass(next, cur) { await act({ act: 'pass', next, cur }); const { error } = await sb.auth.signInWithPassword({ email: MAIL(me.dom), password: next }); if (error) location.reload() }
 $('pf').onsubmit = async e => {
   e.preventDefault(); err(''); const a = $('pn1').value, b = $('pf').querySelector('.pri');
   if (a.length < 12) return err('Mật khẩu cần ít nhất 12 ký tự.'); if (a !== $('pn2').value) return err('Hai lần nhập chưa giống nhau.');
-  const end = wait(b, 'Đang lưu…'); try { await setPass(a); gate() } catch (x) { err(x.message) } end() };
+  const end = wait(b, 'Đang lưu…'); try { await setPass(a); gate(true) } catch (x) { err(x.message) } end() };
 let leaving = false; const bye = () => { if (!leaving) { leaving = true; location.reload() } };
 sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && me && !leaving) setTimeout(bye) });
 
@@ -86,6 +90,9 @@ function open() {
   sb.realtime.setAuth().catch(() => {}).then(() => ch.subscribe(st => { up = st === 'SUBSCRIBED'; if (up) { tell(); if (was) all(); was = true } }));
   setInterval(() => { if (!up && !document.hidden) all() }, 20000);
   setInterval(() => { if (!document.hidden) me0() }, 60000);
+  /* đang mở qua 0h: lưu nốt rồi về trang đăng nhập */
+  const D0 = vnd(Date.now()), day = () => { if (leaving || vnd(Date.now()) <= D0) return; leaving = true; document.activeElement?.blur?.(); setTimeout(() => location.reload(), 2000) };
+  setInterval(day, 20000); document.addEventListener('visibilitychange', () => { if (!document.hidden) day() });
   addEventListener('online', all);
 
   return { db: { doc, collection: c => col(c) }, me: { id: me.id, name: me.dom, dom: me.dom, role: me.role },
