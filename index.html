@@ -759,12 +759,16 @@ async function restore(S){const p='drafts/'+S.d+'_'+S.b,q=SQ[p];if(q){clearTimeo
 const cntS=b=>['cur','fol','ski'].map(k=>LAB[k]+' '+cnt(b,k)).join(', ');
 function saveDr(f){const b=NHP.b;slog('bin',BR[b],'Lưu nháp, '+cntS(b));NHP=null;sflush('drafts/'+did(b));f();say('Đã lưu nháp nhánh '+BR[b]+'.')}
 /* rời nhánh khi chưa DONE */
-function leave(f){const S=NHP,ok=()=>{NHP=null;f()};if(!S)return f();const own=DR[S.d+'_'+S.b]?.by===mid();
+function leave(f,bk){const S=NHP,ok=()=>{NHP=null;f()};if(!S)return f();const own=DR[S.d+'_'+S.b]?.by===mid();
  if(!S.dirty||!hasC(DR[S.d+'_'+S.b])&&!hasC(S.was)){if(own&&(S.dirty||!hasC(S.was)&&(S.was?.st||'do')==='do'))restore(S).catch(e=>console.error(e));return ok()}
- dlg('Nhánh '+BR[S.b]+' chưa DONE',el('div',{className:'fm'},el('p',{textContent:'Không lưu thì phần vừa nhập sẽ mất.'})),c=>el('footer',{},B('Không lưu',e=>bs(e.target,'Đang bỏ…',async()=>{try{await restore(S);c();ok();say('Không lưu phần vừa nhập.')}catch(x){console.error(x);say('Chưa bỏ được, thử lại.')}}),'rd2'),el('span'),B('Ở lại',c),B('Lưu nháp',()=>{c();saveDr(f)},'pri')),460)}
+ dlg(bk?'Quay về board chung?':'Nhánh '+BR[S.b]+' chưa DONE',el('div',{className:'fm'},el('p',{textContent:bk?'Nhánh '+BR[S.b]+' chưa DONE. Quay về thì phần vừa nhập sẽ không được lưu.':'Không lưu thì phần vừa nhập sẽ mất.'})),c=>el('footer',{},B(bk?'Quay về, không lưu':'Không lưu',e=>bs(e.target,'Đang bỏ…',async()=>{try{await restore(S);c();ok();say('Không lưu phần vừa nhập.')}catch(x){console.error(x);say('Chưa bỏ được, thử lại.')}}),'rd2'),el('span'),B('Ở lại',c),B('Lưu nháp',()=>{c();saveDr(f)},'pri')),460)}
 addEventListener('beforeunload',e=>{if(NHP?.dirty&&hasC(DR[NHP.d+'_'+NHP.b]))e.preventDefault()});
 function patchB(b,p){const id=did(b);if(inS(b)){const d=DR[id]||{};if(d.by!==mid()||!d.st||d.st==='ok')p={by:mid(),st:d.st==='back'?'back':'do',...p};NHP.dirty=true}deep(DR[id]??={date:sd,b,bl:{}},structuredClone(p));push('drafts/'+id,{date:sd,b,bl:{}},p);sdraw()}
-const patchBl=(b,o)=>patchB(b,{bl:o,ea:Date.now()});
+const realX=x=>clean(x.t||'')||clean(x.c||'');
+/* chưa có tin thì hiện sẵn khung nhập; khung này chỉ được ghi khi bắt đầu gõ */
+const vOf=(b,id)=>inS(b)&&!DR[did(b)]?.bl?.[id]&&Object.values(NHP.vb||{}).find(x=>x.id===id);
+const patchBl=(b,o)=>{const z={};for(const id in o){const v=vOf(b,id);if(v&&o[id].rm){delete NHP.vb[v.k];continue}if(v){const{id:_,...w}=v;z[id]={...w,...o[id]}}else z[id]=o[id]}if(!Object.keys(z).length){iSig='';return sdraw()}patchB(b,{bl:z,ea:Date.now()})};
+const blv=b=>{const l=blk(b);if(b===PNS||l.some(x=>x.k===sc)||!edB(b))return l;const V=NHP.vb??={};if(!V[sc]||DR[did(b)]?.bl?.[V[sc].id]){const id='b'+uid();V[sc]={id,k:sc,tid:id,t:'',c:'',h:[],lv:'',sg:'',n:'',o:(l.length?l[l.length-1].o:0)+1}}return[...l,V[sc]]},fixV=b=>{const v=blv(b).find(x=>vOf(b,x.id));if(v)patchBl(b,{[v.id]:{}})};
 function patchD(p){deep(DAY,structuredClone(p));push('days/'+sd,{date:sd},p);sdraw()}
 addEventListener('beforeunload',e=>{if(sBusy()){Object.keys(SQ).forEach(sflush);e.preventDefault()}});
 addEventListener('visibilitychange',()=>{if(document.hidden)Object.keys(SQ).forEach(sflush)});
@@ -785,7 +789,7 @@ const liveB=(b,u)=>u===me.id?!!inS(b):ON[u]?.presence.f==='soan-'+sd&&ON[u]?.pre
 /* thiếu gì trong một nhánh */
 const LAB={cur:'Curate',fol:'Follow',ski:'Skip'};
 function missBl(b,x){const m=[],n=x.t||'Trend chưa đặt tên';if(!clean(x.t||''))m.push(b===PNS?'tên package':'tên Trend');if(!clean(x.c||''))m.push('nội dung '+n);if(x.k==='cur'&&(!x.lv||!x.sg))m.push('note của '+n);if(b===PNS&&!pkgs()[key(x.t||'')]&&!/others/i.test(x.t||'')&&!x.pk)m.push('loại của '+n);if(x.k==='ski'&&!clean(x.n||''))m.push('lý do Skip của '+n);return m}
-const missB=b=>{const l=blk(b);return l.length?[...new Set(l.flatMap(x=>missBl(b,x)))]:['nội dung']};
+const missB=b=>{const l=blk(b).filter(realX);return l.length?[...new Set(l.flatMap(x=>missBl(b,x)))]:['nội dung']};
 const cnt=(b,k)=>blk(b).filter(x=>x.k===k).reduce((a,x)=>a+(b===PNS?1:txt(x.c).filter(l=>!l.bold).length),0);
 /* bài soạn -> dữ liệu như đọc từ pptx */
 function recsOf(only,D=sd){const o=[];for(const[k]of CL)BR.forEach((B,b)=>{if(only!==undefined&&b!==only)return;const l=blk(b,D).filter(x=>x.k===k&&(clean(x.t||'')||clean(x.c||''))),T=[...new Set(l.map(x=>x.tid))];
@@ -807,7 +811,7 @@ function sdraw(){if(!inside)return;tryOpen();if(page==='duyet')return duyV();if(
  if(sv==='rv'&&stepOf()===0)sv='';
  const sig=[sd,sv].join();if(sig!==sSig){sSig=sig;box.replaceChildren();iSig=''}
  sv===''?dayV(box):sv==='rv'?revV(box):brV(box,+sv);names()}
-const goS=v=>{if(NHP&&v!==NHP.b)return leave(()=>goS(v));if(v===''&&hop)return setDay(td);sv=v;sc='cur';stid='';mark1({f:'soan-'+sd,g:v===''?null:v==='rv'?'Review':BR[v],r:null});scrollTo(0,0);sdraw()};
+const goS=v=>{if(NHP&&v!==NHP.b)return leave(()=>goS(v),v==='');if(v===''&&hop)return setDay(td);sv=v;sc='cur';stid='';mark1({f:'soan-'+sd,g:v===''?null:v==='rv'?'Review':BR[v],r:null});scrollTo(0,0);sdraw()};
 function stepsE(){const n=stepOf();return el('ol',{className:'stp'},...['Điểm tin','Tổng hợp','Leader duyệt','Điền và export xlsx'].map((t,i)=>el('li',{className:i<n?'ok':i===n?'on':''},el('i',{textContent:i<n?'✓':i+1}),t)))}
 const headE=(t,s,...k)=>el('div',{className:'shd'},el('div',{},el('h2',{textContent:t}),el('p',{},...s)),...k);
 function dayV(box){const N=RQ().length,n=RQ().filter(b=>bd(b).st==='ok').length,s=stepOf(),f=dfile();
@@ -837,35 +841,35 @@ let iSig='';
 const newBl=(b,x)=>{const id='b'+uid();const l=blk(b);patchBl(b,{[id]:{k:sc,tid:id,t:'',c:'',h:[],lv:'',sg:'',n:'',o:(l.length?l[l.length-1].o:0)+1,...x}});return id};
 const prevD=b=>{const l=Object.values(DR).filter(d=>d.b===b&&d.date<sd&&Object.values(d.bl||{}).some(x=>!x.rm)).map(d=>d.date).sort();return l[l.length-1]};
 function takePrev(b,d){const o={},M={};let n=0;for(const x of blk(b,d)){if(b!==PNS&&x.k!=='cur')continue;const id='b'+uid();M[x.tid]??=id;o[id]={k:x.k,tid:M[x.tid],t:x.t,c:b===PNS?x.c:INTL.test(txt(x.c)[0]?.t||'')?txt(x.c)[0].t+'\n':'',h:[],lv:x.lv||'',sg:x.sg||'',n:'',pk:x.pk||'',o:++n,...(b===PNS?{src:x.c}:{})}}patchBl(b,o);iSig=''}
-function brV(box,b){const d0=bd(b),ed=edB(b),d=ed?{...d0,by:mid(),st:d0.st==='back'?'back':'do'}:d0,my=d.by===mid(),pv=ed&&b===PNS&&!blk(b).length&&prevD(b),l=blk(b).filter(x=>x.k===sc),T=[...new Set(l.map(x=>x.tid))];if(b===PNS)sc='cur';
+function brV(box,b){const d0=bd(b),ed=edB(b),d=ed?{...d0,by:mid(),st:d0.st==='back'?'back':'do'}:d0,my=d.by===mid(),pv=ed&&b===PNS&&!blk(b).length&&prevD(b),l=blv(b).filter(x=>x.k===sc),T=[...new Set(l.map(x=>x.tid))];if(b===PNS)sc='cur';
  if(!T.includes(stid))stid=T[0]||'';const cur=l.filter(x=>x.tid===stid);
  const sig=JSON.stringify([b,ed,my,d.st,d.back,d.by,opened(),sc,stid,b===PNS?blk(b).map(x=>[x.id,x.t,x.c,x.lv,x.sg,x.pk]):[T,cur.map(x=>x.id)],pv,leader]);
  if(sig!==iSig){iSig=sig;
   const R=[];if(!ed&&!opened()){if(my?d.st!=='ok':d.by?TEAM.br?.[b]===mid()&&d.st!=='ok':mayB(b))R.push(B(my?'Nhập tiếp':'Nhập tin',()=>openB(b,!!d.by&&!my),'pri'))}
-  const K=[headE('Nhánh '+BR[b],[vn(sd)+' · Người nhập: ',d.by?who(d.by):'chưa có',' · ',el('span',{id:'sst'})],...R,...(b===PNS&&ed?[B('Thêm package',()=>pkgD(b,''),'pri')]:[]),B('Quay về board chung',()=>goS('')))];
+  const K=[headE('Nhánh '+BR[b],[vn(sd)+' · Người nhập: ',d.by?who(d.by):'chưa có',' · ',el('span',{id:'sst'})],...R,...(b===PNS&&ed?[B('Thêm package',()=>pkgD(b,''),'pri')]:[]),...(ed?[]:[B('Quay về board chung',()=>goS(''))]))];
   if(d.st==='back'&&d.back)K.push(el('p',{className:'bk1'},el('b',{},...(d.fb?['Feedback từ ',who(d.fb),': ']:['Cần sửa: '])),d.back));
   if(opened())K.push(el('p',{className:'bk1 ok1',textContent:'Leader đã duyệt, nội dung đã khóa.'}));
   const pvB=pv?[B(`Lấy package từ ngày ${vn(pv)}`,()=>takePrev(b,pv))]:[];
   if(b===PNS)K.push(pkgV(b,ed,pvB));
   else K.push(el('section',{className:'card'},el('div',{className:'cls',role:'group',ariaLabel:'Cụm'},...CL.map(([k,n])=>{const q=B('',()=>{sc=k;stid='';sdraw()});q.dataset.c=k;q.setAttribute('aria-pressed',k===sc);q.append(n+' ',el('span'));return q})),
     el('div',{className:'chs',id:'chs'}),
-    cur.length?el('div',{className:'two2'},el('div',{className:'lft'},el('label',{className:'lb'},el('span',{},'Topic/Trend/Event',star()),el('input',{id:'sT',placeholder:'ví dụ: Viral TV Show',disabled:!ed,oninput(e){const o={};for(const x of blk(b))if(x.tid===stid)o[x.id]={t:e.target.value};patchBl(b,o)}})),...cur.map((x,i)=>paraE(b,x.id,i,cur.length,ed)),...(ed?[el('div',{className:'ad2'},B('+ Thêm tin',()=>{const t=blk(b).find(x=>x.tid===stid);newBl(b,{tid:stid,t:t.t,o:lastO(b,stid)})},'lnk'),...(b===4&&sc==='cur'&&/tin giải trí/i.test(cur[0].t||'')&&!cur.some(x=>INTL.test(txt(x.c)[0]?.t||''))?[B('+ Thêm đoạn Tin quốc tế',()=>newBl(b,{tid:stid,t:cur[0].t,o:lastO(b,stid),c:'Tin quốc tế:\n',lv:'2',sg:'Nữ Nam (18 - 45)'}),'lnk')]:[]))]:[])),
+    cur.length?el('div',{className:'two2'},el('div',{className:'lft'},el('label',{className:'lb'},el('span',{},'Topic/Trend/Event',star()),el('input',{id:'sT',placeholder:'ví dụ: Viral TV Show',disabled:!ed,oninput(e){const o={};for(const x of blv(b))if(x.tid===stid)o[x.id]={t:e.target.value};patchBl(b,o)}})),...cur.map((x,i)=>paraE(b,x.id,i,cur.length,ed)),...(ed?[el('div',{className:'ad2'},B('+ Thêm tin',()=>{fixV(b);const t=blk(b).find(x=>x.tid===stid);newBl(b,{tid:stid,t:t.t,o:lastO(b,stid)})},'lnk'),...(b===4&&sc==='cur'&&/tin giải trí/i.test(cur[0].t||'')&&!cur.some(x=>INTL.test(txt(x.c)[0]?.t||''))?[B('+ Thêm đoạn Tin quốc tế',()=>newBl(b,{tid:stid,t:cur[0].t,o:lastO(b,stid),c:'Tin quốc tế:\n',lv:'2',sg:'Nữ Nam (18 - 45)'}),'lnk')]:[]))]:[])),
       el('div',{},el('b',{className:'lb0',textContent:'Xem trước pptx'}),el('div',{id:'pvw',className:'scroll'}),ed?el('p',{className:'dim',textContent:'*Lưu ý: Bấm vào dòng để tô vàng tin cần chú ý'}):''))
-    :el('div',{className:'none'},el('p',{textContent:'Chưa có tin.'}),...(ed?[el('div',{className:'ad2'},B('Thêm',()=>{stid=newBl(b,{});sdraw();$('sT')?.focus()},'pri'),...pvB)]:[]))));
-  if(ed)K.push(el('div',{className:'card sbar'},el('span',{id:'sms',role:'status'}),B('Lưu nháp',()=>saveDr(()=>goS('')),'',{id:'sdr'}),B('DONE',()=>{const none=!blk(b).length;if(!none&&missB(b).length)return;slog('bok',BR[b],none?'Chưa có tin':['cur','fol','ski'].map(k=>LAB[k]+' '+cnt(b,k)).join(', '));patchB(b,{st:'ok',none,back:''});bot('done',{b});NHP=null;goS('');say('Đã xong nhánh '+BR[b]+'.')},'pri',{id:'sok'})));
+    :el('div',{className:'none'},el('p',{textContent:'Chưa có tin.'}))));
+  if(ed)K.push(el('div',{className:'card sbar'},el('span',{id:'sms',role:'status'}),B('Quay về board chung',()=>goS('')),B('Lưu nháp',()=>saveDr(()=>goS('')),'',{id:'sdr'}),B('DONE',()=>{const none=!blk(b).some(realX),z=blk(b).filter(x=>!realX(x));if(!none&&missB(b).length)return;slog('bok',BR[b],none?'Chưa có tin':['cur','fol','ski'].map(k=>LAB[k]+' '+cnt(b,k)).join(', '));patchB(b,{st:'ok',none,back:'',...(z.length?{bl:Object.fromEntries(z.map(x=>[x.id,{rm:true}]))}:{})});bot('done',{b});NHP=null;goS('');say('Đã xong nhánh '+BR[b]+'.')},'pri',{id:'sok'})));
   box.replaceChildren(...K);$('sT')?.setAttribute('list','dls')}
  sstat();
- if($('sms')){const m=missB(b),none=!blk(b).length;$('sms').replaceChildren(none?'Chưa có tin.':m.length?'Còn thiếu: '+m.slice(0,3).join(', ')+(m.length>3?` và ${m.length-3} mục khác`:''):okE());$('sms').className=none||!m.length?'ok':'';$('sok').disabled=!none&&!!m.length;$('sdr').disabled=!hasC(DR[did(b)])}
+ if($('sms')){const m=missB(b),none=!blk(b).some(realX);$('sms').replaceChildren(none?'Chưa có tin.':m.length?'Còn thiếu: '+m.slice(0,3).join(', ')+(m.length>3?` và ${m.length-3} mục khác`:''):okE());$('sms').className=none||!m.length?'ok':'';$('sok').disabled=!none&&!!m.length;$('sdr').disabled=!hasC(DR[did(b)])}
  if(b===PNS)return;
  for(const q of box.querySelectorAll('[data-c]'))q.lastChild.textContent=cnt(b,q.dataset.c);
- const cs=JSON.stringify([stid,sc,ed,l.map(x=>[x.tid,x.t,missBl(b,x).length])]);if($('chs')&&$('chs').dataset.s!==cs){$('chs').dataset.s=cs;$('chs').replaceChildren(...T.map(t=>{const g=l.filter(x=>x.tid===t),q=B(g[0].t||'Trending mới',()=>{stid=t;sdraw()});q.setAttribute('aria-pressed',t===stid);return q}),...(ed&&T.length?[B('Thêm',()=>{stid=newBl(b,{});sdraw();$('sT')?.focus()},'lnk')]:[]))}
+ const cs=JSON.stringify([stid,sc,ed,l.map(x=>[x.tid,x.t,missBl(b,x).length])]);if($('chs')&&$('chs').dataset.s!==cs){$('chs').dataset.s=cs;$('chs').replaceChildren(...T.map(t=>{const g=l.filter(x=>x.tid===t),q=B(g[0].t||'Trending mới',()=>{stid=t;sdraw()});q.setAttribute('aria-pressed',t===stid);return q}),...(ed&&T.length?[B('Thêm',()=>{fixV(b);stid=newBl(b,{});sdraw();$('sT')?.focus()},'lnk')]:[]))}
  const sT=$('sT');if(sT&&cur[0]&&document.activeElement!==sT&&sT.value!==(cur[0].t||''))sT.value=cur[0].t||'';
  for(const e of box.querySelectorAll('[data-p]'))e.sync?.();
  if($('pvw')){const ps=JSON.stringify(cur);if($('pvw').dataset.s!==ps){$('pvw').dataset.s=ps;const rc=recsOf(b).filter(r=>cur.some(x=>x.id===r.id));$('pvw').replaceChildren(...(rc.length?[prevE(rc,ed?(id,i)=>{const h=blk(b).find(x=>x.id===id).h||[];patchBl(b,{[id]:{h:h.includes(i)?h.filter(q=>q!==i):[...h,i]}})}:null)]:[]))}}}
 const prevE=(rc,hit)=>{const p={b:sc!=='cur',rows:rc.map((r,i)=>({...r,gs:i?0:rc.length,ss:i?0:rc.length,ts:i?0:rc.length}))};return slideEl(p,hit)};
 const lastO=(b,t)=>{const l=blk(b),i=l.map(x=>x.tid).lastIndexOf(t),n=l[i+1];return n?(l[i].o+n.o)/2:l[i].o+1};
 const midL=(o,z,p,e)=>{let b=-1,n=2;for(let i=p;i<e;i++){const s=z[i].trim(),m=s&&(o.includes(s)||s.includes(o.trim()))?Math.min(s.length,o.trim().length):0;if(m>n&&s!==''&&m>=Math.min(8,o.trim().length)&&(m>n)){n=m;b=i}}return b};
-function paraE(b,id,i,n,ed){const get=()=>blk(b).find(x=>x.id===id),ta=el('textarea',{rows:n>1?6:10,placeholder:'Nhập nội dung',disabled:!ed,ariaLabel:'Nội dung đoạn '+(i+1),oninput(){const x=get(),a=(x.c||'').split('\n'),z=ta.value.split('\n');let p=0,q=0;while(p<a.length&&p<z.length&&a[p]===z[p])p++;while(q<a.length-p&&q<z.length-p&&a[a.length-1-q]===z[z.length-1-q])q++;
+function paraE(b,id,i,n,ed){const get=()=>blv(b).find(x=>x.id===id),ta=el('textarea',{rows:n>1?6:10,placeholder:'Nhập nội dung',disabled:!ed,ariaLabel:'Nội dung đoạn '+(i+1),oninput(){const x=get(),a=(x.c||'').split('\n'),z=ta.value.split('\n');let p=0,q=0;while(p<a.length&&p<z.length&&a[p]===z[p])p++;while(q<a.length-p&&q<z.length-p&&a[a.length-1-q]===z[z.length-1-q])q++;
    const h=(x.h||[]).map(j=>j<p?j:j>=a.length-q?j+z.length-a.length:a.length===z.length?j:midL(a[j],z,p,z.length-q)).filter(j=>j>=0);patchBl(b,{[id]:{c:ta.value,h}})}});
  const nt=el('div',{className:'nt'}),e=el('div',{className:'pr'},el('div',{className:'prh'},el('span',{className:'lb0'},n>1?'Đoạn '+(i+1):'Nhập tin',star()),...(ed?[ico('bin',n>1?'Bỏ đoạn này':'Bỏ Trend này',()=>{patchBl(b,{[id]:{rm:true}});say('Đã bỏ.')},'rd')]:[])),ta,...(i===n-1?[el('p',{className:'dim',textContent:'*Lưu ý: Mỗi dòng là một điểm tin trending'})]:[]),nt);
  e.dataset.p=id;let ns='';
@@ -884,7 +888,7 @@ const segOf=()=>{const n=v=>key(v).replace(/\s/g,''),s=[...SEG];for(const i in D
 function noteF(S,F){const L=segOf(),o=el('input',{placeholder:'Nhập user segments khác',ariaLabel:'User Segments khác',value:L.includes(S.sg)?'':S.sg,oninput(){S.sg=clean(o.value);sg.sy();F.sy()}}),sg=picks(L,()=>S.sg,v=>{S.sg=v;o.value='';F.sy()});
  return[el('div',{className:'lb'},el('span',{},'Cấp độ',star()),picks(['0','1','2'],()=>S.lv,v=>{S.lv=v;F.sy()})),el('div',{className:'lb'},el('span',{},'User Segments',star()),sg,o)]}
 const nMiss=S=>[...(S.lv?[]:['Cấp độ']),...(S.sg?[]:['User Segments'])];
-function noteD(b,id){const x=blk(b).find(q=>q.id===id),intl=INTL.test((txt(x.c)[0]?.t||'')+x.t),S={lv:x.lv||(intl?'2':''),sg:x.sg||(intl?'Nữ Nam (18 - 45)':'')},F={miss:()=>nMiss(S)};
+function noteD(b,id){const x=blv(b).find(q=>q.id===id),intl=INTL.test((txt(x.c)[0]?.t||'')+x.t),S={lv:x.lv||(intl?'2':''),sg:x.sg||(intl?'Nữ Nam (18 - 45)':'')},F={miss:()=>nMiss(S)};
  F.body=el('div',{className:'fm'},...noteF(S,F));
  form(`Thông tin của ${BR[b]} / ${x.t||'Trending mới'}`,F,()=>patchBl(b,{[id]:{lv:S.lv,sg:S.sg}}),'Save')}
 function pkgD(b,id){const x=id?blk(b).find(q=>q.id===id):{t:'',c:'',h:[],lv:'2',sg:SEG[7],pk:''},S={t:x.t,c:x.c,lv:x.lv,sg:x.sg,pk:x.pk||'',h:[...(x.h||[])]},KN=Object.entries(PKN),kn=()=>!!pkgs()[key(S.t)]||/others/i.test(S.t);
