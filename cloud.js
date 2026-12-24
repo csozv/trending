@@ -21,12 +21,12 @@ async function act(body, fn = 'members') {
 /* ----- đăng nhập ----- */
 const mine = async id => { const { data, error } = await sb.from('members').select('*').eq('id', id).maybeSingle(); if (error) throw net(error); return data };
 /* mỗi ngày (giờ Việt Nam) đăng nhập lại một lần */
-const vnd = t => new Date(t + 252e5).toISOString().slice(0, 10), NEW = 'Qua ngày mới rồi, đăng nhập lại nhé.';
+const vnd = t => new Date(t + 252e5).toISOString().slice(0, 10);
 const inAt = s => { try { const p = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))), t = (p.amr || []).filter(a => a?.timestamp && a.method !== 'token_refresh').map(a => a.timestamp * 1000); if (t.length) return Math.max(...t) } catch { } return Date.parse(s.user?.last_sign_in_at) || Date.now() };
 let done, me; window.CLOUD = new Promise(r => done = r);
 async function gate(fresh) {
   const { data: { session } } = await sb.auth.getSession(); if (!session) return show('lf');
-  if (!fresh && vnd(inAt(session)) < vnd(Date.now())) { load(); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); show('lf'); return err(NEW) }
+  if (!fresh && vnd(inAt(session)) < vnd(Date.now())) { load(); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); return show('lf') }
   load(); let m; try { m = await mine(session.user.id) } catch (e) { console.error(e); show('lf'); return err('Chưa kết nối được. Tải lại trang để thử lại.') }
   if (!m?.active) { await sb.auth.signOut({ scope: 'local' }); show('lf'); return err('Không có quyền truy cập.') }
   me = m; if (m.must_change) return show('pf');
