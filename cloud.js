@@ -20,8 +20,8 @@ async function act(body, fn = 'members') {
 
 /* ----- đăng nhập ----- */
 const mine = async id => { const { data, error } = await sb.from('members').select('*').eq('id', id).maybeSingle(); if (error) throw net(error); return data };
-/* mỗi ngày (giờ Việt Nam) đăng nhập lại một lần */
-const vnd = t => new Date(t + 252e5).toISOString().slice(0, 10);
+/* mỗi ngày đăng nhập lại một lần; ngày mới tính từ 20:00 giờ Việt Nam */
+const vnd = t => new Date(t + 396e5).toISOString().slice(0, 10);
 const inAt = s => { try { const p = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))), t = (p.amr || []).filter(a => a?.timestamp && a.method !== 'token_refresh').map(a => a.timestamp * 1000); if (t.length) return Math.max(...t) } catch { } return Date.parse(s.user?.last_sign_in_at) || Date.now() };
 let done, me; window.CLOUD = new Promise(r => done = r);
 async function gate(fresh) {
@@ -90,8 +90,8 @@ function open() {
   sb.realtime.setAuth().catch(() => {}).then(() => ch.subscribe(st => { up = st === 'SUBSCRIBED'; if (up) { tell(); if (was) all(); was = true } }));
   setInterval(() => { if (!up && !document.hidden) all() }, 20000);
   setInterval(() => { if (!document.hidden) me0() }, 60000);
-  /* đang mở qua 0h: lưu nốt rồi về trang đăng nhập */
-  const D0 = vnd(Date.now()), day = () => { if (leaving || vnd(Date.now()) <= D0) return; leaving = true; document.activeElement?.blur?.(); setTimeout(() => location.reload(), 2000) };
+  /* đang mở qua giờ đổi ngày: nhập xong mới về trang đăng nhập */
+  const D0 = vnd(Date.now()), day = () => { if (leaving || vnd(Date.now()) <= D0 || window.CSO_BUSY?.()) return; leaving = true; document.activeElement?.blur?.(); setTimeout(() => location.reload(), 2000) };
   setInterval(day, 20000); document.addEventListener('visibilitychange', () => { if (!document.hidden) day() });
   addEventListener('online', all);
 
