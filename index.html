@@ -776,11 +776,11 @@ function patchB(b,p){const id=did(b);if(inS(b)){const d=DR[id]||{},m=mid(),q={},
 const FX={1:['Dự báo thời tiết','Tin Xã hội - Đời sống - Kinh tế'],2:['Tin Thể thao'],3:['Đời sống - trend mới','Mùa lễ','Du lịch','Nghệ sĩ'],4:['Tin Giải Trí','Viral TV Show','ENT others']},FXN=new Set(Object.values(FX).flat().map(key));
 const isFx=x=>x.k==='cur'&&FXN.has(key(x.t||'')),realX=x=>clean(x.c||'')||clean(x.t||'')&&!isFx(x);
 /* chưa có tin thì hiện sẵn khung nhập; khung này chỉ được ghi khi bắt đầu gõ */
-const vOf=(b,id)=>inS(b)&&!DR[did(b)]?.bl?.[id]&&Object.values(NHP.vb||{}).flat().find(x=>x.id===id);
-const patchBl=(b,o)=>{const z={};for(const id in o){const v=vOf(b,id);if(v&&o[id].rm){if(!v.fx)delete NHP.vb[v.k];continue}if(v){const{id:_,fx,...w}=v;z[id]={...w,...o[id]}}else z[id]={...o[id]}}if(!Object.keys(z).length){iSig='';return sdraw()}const S=inS(b)&&NHP,t=Date.now();if(S)for(const id in z){Object.assign(z[id],{by:mid(),at:t});S.mine.add(id);S.sv[id]=deep(structuredClone(DR[did(b)]?.bl?.[id]||{}),structuredClone(z[id]))}patchB(b,{bl:z,ea:t})};
+const goneX=(x,id)=>!x||x.rm&&/^fx/.test(id),vOf=(b,id)=>inS(b)&&goneX(DR[did(b)]?.bl?.[id],id)&&Object.values(NHP.vb||{}).flat().find(x=>x.id===id);
+const patchBl=(b,o)=>{const z={};for(const id in o){const v=vOf(b,id);if(v&&o[id].rm){if(!v.fx)delete NHP.vb[v.k];continue}if(v){const{id:_,fx,...w}=v;z[id]={...w,rm:false,...o[id]}}else z[id]={...o[id]}}if(!Object.keys(z).length){iSig='';return sdraw()}const S=inS(b)&&NHP,t=Date.now();if(S)for(const id in z){Object.assign(z[id],{by:mid(),at:t});S.mine.add(id);S.sv[id]=deep(structuredClone(DR[did(b)]?.bl?.[id]||{}),structuredClone(z[id]))}patchB(b,{bl:z,ea:t})};
 const blv=b=>{const l=blk(b);if(b===PNS||!edB(b))return l;const V=NHP.vb??={},A=DR[did(b)]?.bl||{},L=l.filter(x=>x.k===sc),mk=(id,t,o,fx)=>({id,k:sc,tid:id,t,c:'',h:[],lv:'',sg:'',n:'',o,...(fx?{fx}:{})});
  const F=sc==='cur'?FX[b]:null;if(F)V.cur??=F.map((t,i)=>mk('fx'+i,t,i+1,1));else if(!L.length&&(!V[sc]?.[0]||A[V[sc][0].id]))V[sc]=[mk('b'+uid(),'',(l.length?l[l.length-1].o:0)+1)];
- const E=(V[sc]||[]).filter(v=>v.fx?!A[v.id]&&!L.some(x=>key(x.t||'')===key(v.t)):(!L.length||stid===v.id)&&!A[v.id]);return E.length?[...l,...E].sort((a,b)=>a.o-b.o||(a.id<b.id?-1:1)):l},fixV=(b,t)=>{const v=blv(b).find(x=>vOf(b,x.id)&&(t?x.tid===t:!x.fx));if(v)patchBl(b,{[v.id]:{}})};
+ const E=(V[sc]||[]).filter(v=>v.fx?goneX(A[v.id],v.id)&&!L.some(x=>key(x.t||'')===key(v.t)):(!L.length||stid===v.id)&&!A[v.id]);return E.length?[...l,...E].sort((a,b)=>a.o-b.o||(a.id<b.id?-1:1)):l},fixV=(b,t)=>{const v=blv(b).find(x=>vOf(b,x.id)&&(t?x.tid===t:!x.fx));if(v)patchBl(b,{[v.id]:{}})};
 function patchD(p){deep(DAY,structuredClone(p));push('days/'+sd,{date:sd},p);sdraw()}
 addEventListener('beforeunload',e=>{if(sBusy()){Object.keys(SQ).forEach(sflush);e.preventDefault()}});
 addEventListener('visibilitychange',()=>{if(document.hidden)Object.keys(SQ).forEach(sflush)});
