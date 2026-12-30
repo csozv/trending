@@ -9,18 +9,19 @@ const FT = [
 let rdy; const fonts = () => rdy ??= Promise.all(FT.map(async ([u, w, d]) => { const f = new FontFace('CSlide', Uint8Array.from(atob(d), c => c.charCodeAt(0)).buffer, { weight: String(w), unicodeRange: u }); document.fonts.add(await f.load()) })).then(() => Promise.all(['400', '700'].map(w => document.fonts.load(w + ' 10px CSlide', 'Aạ'))));
 const W = 720, H = 405, K = 4, E = 12700, MX = 2.25, MY = 1.5, LH = 1.22, IND = 13.5, FNT = 'CSlide, Calibri, sans-serif', BLUE = '#0b57d0';
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w * K); c.height = Math.round(h * K); const x = c.getContext('2d'); x.scale(K, K); x.textBaseline = 'alphabetic'; return [c, x] };
+const mask = l => { const M = []; for (const q of window.CSO_SEGS(l)) for (let i = 0; i < q.s.length; i++) M.push(q.y); return M };
 /* cắt dòng theo từ; từ dài quá thì cắt giữa từ */
-function wrap(x, t, sz, b, w) {
-  x.font = `${b ? 700 : 400} ${sz}px ${FNT}`; const L = []; let n = [], nw = 0; const m = s => x.measureText(s).width, put = (s, u) => { const q = n[n.length - 1]; if (q && q.u === u) q.s += s; else n.push({ s, u }); nw += m(s) }, nl = () => { L.push(n); n = []; nw = 0 };
-  for (const p of String(t).split(/(https?:\/\/[^\s)]+)/)) { const u = /^https?:\/\//.test(p); for (let k of p.split(/(\s+)/)) { if (!k) continue; if (/^\s+$/.test(k)) { if (n.length) put(' ', false); continue }
+function wrap(x, t, sz, b, w, M) {
+  x.font = `${b ? 700 : 400} ${sz}px ${FNT}`; const L = []; let n = [], nw = 0; const m = s => x.measureText(s).width, P = { i: 0 }, put = (s, u) => { for (let i = 0; i < s.length;) { const y = !!M?.[P.i + i]; let j = i + 1; while (j < s.length && !!M?.[P.i + j] === y) j++; const v = s.slice(i, j), q = n[n.length - 1]; if (q && q.u === u && q.y === y) q.s += v; else n.push({ s: v, u, y }); i = j } nw += m(s) }, nl = () => { L.push(n); n = []; nw = 0 };
+  for (const p of String(t).split(/(https?:\/\/[^\s)]+)/)) { const u = /^https?:\/\//.test(p); for (let k of p.split(/(\s+)/)) { if (!k) continue; if (/^\s+$/.test(k)) { if (n.length) put(' ', false); P.i += k.length; continue }
     if (nw + m(k) > w && n.length && m(k) <= w) nl();
-    while (nw + m(k) > w) { let i = 1; while (i < k.length && nw + m(k.slice(0, i + 1)) <= w) i++; put(k.slice(0, i), u); k = k.slice(i); nl(); if (!k) break }
-    if (k) put(k, u) } }
+    while (nw + m(k) > w) { let i = 1; while (i < k.length && nw + m(k.slice(0, i + 1)) <= w) i++; put(k.slice(0, i), u); P.i += i; k = k.slice(i); nl(); if (!k) break }
+    if (k) put(k, u); P.i += k.length } }
   if (n.length || !L.length) L.push(n); return L }
 function one(p, date, HD) {
   let [c, x] = cv(1, 1); const col = HD.map(h => h[1] / E), X = [0]; for (const w of col) X.push(X[X.length - 1] + w);
   const cell = (t, sz, b, al, w) => ({ L: wrap(x, t, sz, b, w - 2 * MX).map(l => ({ l, x: 0, b, al })), sz });
-  const body = (r, w) => { const o = { L: [], sz: 7 }; for (const l of r.L) { const i = l.bul ? IND : 0; wrap(x, l.t, 7, l.bold, w - 2 * MX - i).forEach((q, j) => o.L.push({ l: q, x: i, b: l.bold, al: 'l', hl: l.hl, dash: l.bul && !j })) } return o };
+  const body = (r, w) => { const o = { L: [], sz: 7 }; for (const l of r.L) { const i = l.bul ? IND : 0; wrap(x, l.t, 7, l.bold, w - 2 * MX - i, l.hk && mask(l)).forEach((q, j) => o.L.push({ l: q, x: i, b: l.bold, al: 'l', hl: l.hl && !l.hk, dash: l.bul && !j })) } return o };
   const ch = q => q.L.length * q.sz * LH + 2 * MY, n = p.rows.length, h = [], C = [];
   p.rows.forEach((r, i) => { const S = p.b ? [[0, 1, r.g, 'c', 1, r.gs], [1, 1, r.s, 'c', 1, r.ss], [2, 1, r.t, 'l', 1, r.ts], [3, 1], [4, 2, r.note, 'c', 0, 1]] : [[0, 1, r.g, 'c', 1, r.gs], [1, 1, r.t, 'l', 1, r.ts], [2, 1], [3, 1, r.lv, 'c', 0, 1], [4, 1, r.seg, 'c', 0, 1], [5, 1, r.act, 'c', 0, 1]]; h[i] = r.h;
     for (const [k, sp, t, al, b, rs] of S) { if (rs === 0) continue; const w = X[k + sp] - X[k], q = t === undefined ? body(r, w) : cell(t ?? '', 8, b, al, w); C.push({ i, k, w, rs: rs || 1, q, f: /^seasonal/i.test(r.g) ? '#fcffd9' : '' }) } });
@@ -31,7 +32,7 @@ function one(p, date, HD) {
   const box = (a, b, w, v, f) => { if (f) { x.fillStyle = f; x.fillRect(a, b, w, v) } x.strokeStyle = '#7f7f7f'; x.lineWidth = 1.5; x.strokeRect(Math.max(a, .75), b, w - (a ? 0 : .75), v) };
   const text = (q, a, b, w, v, color) => { const lh = q.sz * LH; let y = b + (v - q.L.length * lh) / 2 + q.sz * .95; for (const l of q.L) { x.font = `${l.b ? 700 : 400} ${q.sz}px ${FNT}`; const s = l.l, last = s[s.length - 1]; if (last) last.s = last.s.replace(/\s+$/, ''); const tw = s.reduce((k, z) => k + x.measureText(z.s).width, 0); let px = a + MX + l.x; if (l.al === 'c') px = a + (w - tw) / 2;
       if (l.dash) { x.fillStyle = '#000'; x.fillText('-', a + MX, y) } if (l.hl) { x.fillStyle = '#ff0'; x.fillRect(px, y - q.sz * .9, tw, lh) }
-      for (const z of s) { const zw = x.measureText(z.s).width; x.fillStyle = z.u ? '#0097a7' : color; x.fillText(z.s, px, y); if (z.u) x.fillRect(px, y + .7, zw, .4); px += zw } y += lh } };
+      for (const z of s) { const zw = x.measureText(z.s).width; if (z.y) { x.fillStyle = '#ff0'; x.fillRect(px, y - q.sz * .9, zw, lh) } x.fillStyle = z.u ? '#0097a7' : color; x.fillText(z.s, px, y); if (z.u) x.fillRect(px, y + .7, zw, .4); px += zw } y += lh } };
   for (const q of C) { const y = Y[q.i], v = Y[Math.min(n, q.i + q.rs)] - y; box(X[q.k], y, q.w, v, q.f); text(q.q, X[q.k], y, q.w, v, '#000') }
   const hd = p.b ? [[0, 2, HD[0][0]], ...HD.slice(2).map((z, i) => [i + 2, 1, z[0]])] : HD.map((z, i) => [i, 1, z[0]]);
   for (const [k, sp, t] of hd) { const w = X[k + sp] - X[k]; box(X[k], T, w, HH, BLUE); text(cell(t, 7, 1, 'c', w), X[k], T, w, HH, '#fff') }
